@@ -33,6 +33,7 @@ namespace Xrm.Workflow.Core.Model
             Raw = raw;
         }
 
+        /// <summary>Whether the record is the primary record, a related record, a record created by a step, or unknown.</summary>
         public RecordKind Kind { get; }
 
         /// <summary>Logical name of the table, when known.</summary>
@@ -47,14 +48,18 @@ namespace Xrm.Workflow.Core.Model
         /// <summary>The key as written in the XAML.</summary>
         public string Raw { get; }
 
+        /// <summary>The record that started the workflow, of table <paramref name="entity"/>.</summary>
         public static RecordReference Primary(string? entity) => new RecordReference(RecordKind.Primary, entity, null, null, "primaryEntity");
 
+        /// <summary>The record of table <paramref name="entity"/> reached through the lookup column <paramref name="lookupAttribute"/> of the primary record.</summary>
         public static RecordReference Related(string lookupAttribute, string? entity) =>
             new RecordReference(RecordKind.Related, entity, lookupAttribute, null, "related_" + lookupAttribute + "#" + entity);
 
+        /// <summary>The record of table <paramref name="entity"/> created by the step <paramref name="stepId"/> ("CreateStep1").</summary>
         public static RecordReference CreatedBy(string stepId, string? entity) =>
             new RecordReference(RecordKind.CreatedByStep, entity, null, stepId, stepId + "_localParameter");
 
+        /// <summary>A reference that could not be read, kept as the raw key <paramref name="raw"/>.</summary>
         public static RecordReference Unknown(string raw, string? entity) => new RecordReference(RecordKind.Unknown, entity, null, null, raw);
 
         /// <summary>Reads an entity key such as <c>primaryEntity#Temp</c> or <c>related_parentaccountid#account#Temp</c>.</summary>
@@ -75,6 +80,10 @@ namespace Xrm.Workflow.Core.Model
             return Unknown(key, entity);
         }
 
+        /// <summary>
+        /// True when both references designate the same record: same kind and, ignoring case, same table, lookup column
+        /// and step. Unknown references must also have the same raw key.
+        /// </summary>
         public bool Equals(RecordReference? other) =>
             other != null
             && Kind == other.Kind
@@ -83,11 +92,14 @@ namespace Xrm.Workflow.Core.Model
             && string.Equals(StepId, other.StepId, StringComparison.OrdinalIgnoreCase)
             && (Kind != RecordKind.Unknown || Raw == other.Raw);
 
+        /// <inheritdoc />
         public override bool Equals(object? obj) => Equals(obj as RecordReference);
 
+        /// <inheritdoc />
         public override int GetHashCode() =>
             ((int)Kind * 397) ^ (LookupAttribute?.ToLowerInvariant().GetHashCode() ?? 0) ^ (StepId?.ToLowerInvariant().GetHashCode() ?? 0);
 
+        /// <inheritdoc />
         public override string ToString()
         {
             switch (Kind)

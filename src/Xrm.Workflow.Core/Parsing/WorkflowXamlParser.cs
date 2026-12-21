@@ -12,13 +12,16 @@ namespace Xrm.Workflow.Core.Parsing
     /// <summary>Steps read from a workflow XAML, or the reason it could not be read.</summary>
     public sealed class XamlParseResult
     {
+        /// <summary>Creates a result; <paramref name="error"/> is null when the XAML was read.</summary>
         public XamlParseResult(IEnumerable<Step> steps, string? error)
         {
             Steps = steps.ToList();
             Error = error;
         }
 
+        /// <summary>Top-level steps in designer order; empty when <see cref="Error"/> is set.</summary>
         public IReadOnlyList<Step> Steps { get; }
+        /// <summary>Why the XAML could not be read at all; null on success.</summary>
         public string? Error { get; }
     }
 
@@ -33,6 +36,9 @@ namespace Xrm.Workflow.Core.Parsing
     /// </remarks>
     public static class WorkflowXamlParser
     {
+        /// <summary>Reads the steps of a workflow XAML (<c>xaml</c> column). Never throws: failures are returned in <see cref="XamlParseResult.Error"/>.</summary>
+        /// <param name="xaml">The XAML definition of the workflow.</param>
+        /// <param name="primaryEntity">Logical name of the table the workflow runs on, used for references to the primary record.</param>
         public static XamlParseResult Parse(string? xaml, string? primaryEntity)
         {
             if (string.IsNullOrWhiteSpace(xaml))

@@ -22,6 +22,5 @@ packages/
 Thumbs.db
 .DS_Store
 
-# Local corpus exports and connection settings (never committed)
+# Workflow XAML exported from a real environment: never committed (the corpus is synthetic only)
 corpus/.local/
-*.connection.json

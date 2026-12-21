@@ -95,11 +95,36 @@ foreach (Step step in workflow.AllSteps)
 The activities and argument shapes recognised, and how each one was checked, are listed in
 [docs/xaml-activities.md](docs/xaml-activities.md).
 
+## Supported .NET targets
+
+The package targets **.NET Standard 2.0** only and has no dependency. It runs on:
+
+| Runtime | Versions | Typical host |
+|---|---|---|
+| .NET Framework | 4.6.2 and later (tested on 4.8) | XrmToolBox tools, Dataverse plug-ins and custom workflow activities, console tools |
+| .NET | 6 and later (tested on 10) | command-line tools, Azure Functions, services |
+
+The tests run on .NET Framework 4.8 and .NET 10 in the CI.
+
+## Known limitations
+
+- **Classic workflows only** (category 0 of the `workflow` table). Dialogs, business rules, actions definitions and
+  business process flows are not read.
+- **The XAML is not the whole workflow**: the trigger, mode, scope and run-as come from other columns of the `workflow`
+  table; pass them to `WorkflowModel` and `WorkflowTrigger.FromColumns`.
+- **No metadata**: table and column names are read as written in the XAML; the parser does not check that they exist or
+  know their types.
+- **Designer shapes only**: workflows made in the classic designer are covered. XAML edited by hand or produced by other
+  tools may use shapes not listed in [docs/xaml-activities.md](docs/xaml-activities.md); each one becomes an
+  `UnknownStep`, `UnknownCondition` or `UnknownValue` with its reason, never an exception.
+- **Custom workflow activities are opaque**: their class, assembly, inputs and outputs are read, not what they do.
+- **Nothing is executed or evaluated**: conditions, waits and dynamic values are described, not computed.
+
 ## Using it inside an XrmToolBox tool
 
 XrmToolBox loads every tool in the same process. If two tools ship different versions of `Xrm.Workflow.Core.dll`, the first
-one loaded wins and the other tool may fail. Merge the library into the tool's own DLL and make its types internal, for
-example with [ILRepack](https://github.com/gluck/il-repack) (Apache 2.0) as a build step:
+one loaded wins and the other tool may fail. Merge the library into the tool's own DLL: its types then belong to the tool's
+assembly and cannot clash with another copy. Internalizing them keeps the tool's public surface small. For example with [ILRepack](https://github.com/gluck/il-repack) (Apache 2.0) as a build step:
 
 ```
 ILRepack.exe /internalizeassembly:Xrm.Workflow.Core /out:Merged\MyTool.dll MyTool.dll Xrm.Workflow.Core.dll

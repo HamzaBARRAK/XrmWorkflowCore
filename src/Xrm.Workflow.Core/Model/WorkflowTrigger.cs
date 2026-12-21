@@ -7,6 +7,7 @@ namespace Xrm.Workflow.Core.Model
     /// <summary>When a workflow starts, read from the trigger columns of the <c>workflow</c> table.</summary>
     public sealed class WorkflowTrigger
     {
+        /// <summary>Creates a trigger from already interpreted values; see <see cref="FromColumns"/> to read the table columns.</summary>
         public WorkflowTrigger(
             bool onCreate,
             bool onDelete,
@@ -29,17 +30,25 @@ namespace Xrm.Workflow.Core.Model
             DeleteStage = deleteStage;
         }
 
+        /// <summary>Starts when a record is created (<c>triggeroncreate</c>).</summary>
         public bool OnCreate { get; }
+        /// <summary>Starts when a record is deleted (<c>triggerondelete</c>).</summary>
         public bool OnDelete { get; }
+        /// <summary>Starts when a record is updated (see <see cref="UpdateAttributes"/>).</summary>
         public bool OnUpdate { get; }
 
         /// <summary>Columns watched by the Update trigger; empty means every column.</summary>
         public IReadOnlyList<string> UpdateAttributes { get; }
 
+        /// <summary>Can be started on demand by a user (<c>ondemand</c>).</summary>
         public bool OnDemand { get; }
+        /// <summary>Can be started as a child workflow (<c>subprocess</c>).</summary>
         public bool AsChildWorkflow { get; }
+        /// <summary>Stage of the Create trigger of a real-time workflow (<c>createstage</c>).</summary>
         public WorkflowStage CreateStage { get; }
+        /// <summary>Stage of the Update trigger of a real-time workflow (<c>updatestage</c>).</summary>
         public WorkflowStage UpdateStage { get; }
+        /// <summary>Stage of the Delete trigger of a real-time workflow (<c>deletestage</c>).</summary>
         public WorkflowStage DeleteStage { get; }
 
         /// <summary>True when the workflow starts on a record event (Create, Update or Delete).</summary>
@@ -75,6 +84,7 @@ namespace Xrm.Workflow.Core.Model
                 Stage(deleteStage, WorkflowStage.PreOperation));
         }
 
+        /// <inheritdoc />
         public override string ToString()
         {
             var parts = new List<string>();
