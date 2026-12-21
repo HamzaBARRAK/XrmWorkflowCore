@@ -7,18 +7,18 @@
     <Description>Reads classic Dataverse workflow definitions (XAML) into a neutral model.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
-  <!-- NuGet package, semantic version. Built by build/Pack.ps1. -->
+  <!-- NuGet package, dated version (1.yyyy.M.d), as the other packages of the author. Built by build/Pack.ps1. -->
   <PropertyGroup>
-    <Version>1.0.0</Version>
+    <Version>1.2026.12.21</Version>
     <PackageId>HamzaBarrak.Xrm.Workflow.Core</PackageId>
     <Title>Xrm.Workflow.Core</Title>
-    <PackageDescription>Reads the XAML of classic Dataverse (Dynamics 365) workflows into a neutral, typed model: trigger, steps, conditions, values, waits, e-mails, child workflows, actions and custom workflow activities. The XAML is read as XML and never executed; unknown activities become unknown steps, the parser never throws. No dependency on the Dataverse SDK.</PackageDescription>
+    <PackageDescription>Reads the XAML of classic Dataverse (Dynamics 365) workflows into a neutral, typed model: trigger, steps, conditions, values, waits, e-mails, child workflows, actions and custom workflow activities. The XAML is read as XML and never executed; unknown activities become unknown steps, the parser never throws. A value evaluator computes the values of the workflow (for example the inputs of a custom workflow activity) from the record it runs on, and reports what must be typed. No dependency on the Dataverse SDK.</PackageDescription>
     <PackageTags>Dataverse Dynamics365 Dynamics CRM Workflow XAML Parser PowerPlatform</PackageTags>
     <PackageProjectUrl>https://github.com/HamzaBARRAK/XrmWorkflowCore</PackageProjectUrl>
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>1.0.0 — first version. https://github.com/HamzaBARRAK/XrmWorkflowCore/blob/main/CHANGELOG.md</PackageReleaseNotes>
+    <PackageReleaseNotes>1.2026.12.21 — first version: XAML parser, workflow model and value evaluator. https://github.com/HamzaBARRAK/XrmWorkflowCore/blob/main/CHANGELOG.md</PackageReleaseNotes>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>

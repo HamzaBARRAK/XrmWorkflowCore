@@ -27,5 +27,6 @@ dotnet test --solution Xrm.Workflow.Core.sln -c Release
 - A new XAML shape comes with a synthetic file in `corpus/synthetic` (written by hand, never exported from a customer
   environment), a parser test and a line in `docs/xaml-activities.md`.
 - The library stays without any dependency (`DependencyTests`): it is loaded by several tools in the same process.
-- The public model follows semantic versioning: a breaking change needs a new major version and a line in `CHANGELOG.md`.
+- Versions are dated (`1.yyyy.M.d`). The public API only grows: a change that breaks it is avoided, or announced in
+  `CHANGELOG.md` under *Changed* or *Removed*.
 - Keep the style of the surrounding code.
