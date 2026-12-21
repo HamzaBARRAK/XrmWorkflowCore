@@ -1,6 +1,6 @@
 # XAML activities read by the parser
 
-Status of each activity and argument name used by `Xrm.Workflow.Core.Parsing.WorkflowXamlParser`, checked on a Dynamics 365 Sales trial environment on 2026-12-20 with `tools/DwmLab`.
+Status of each activity and argument name used by `Xrm.Workflow.Core.Parsing.WorkflowXamlParser`, checked on a Dynamics 365 Sales trial environment on 2026-12-20 with `DwmLab`, the test tool of [Dataverse Workflow Migrator](https://github.com/HamzaBARRAK/DataverseWorkflowMigrator).
 
 - **Seen**: present in the XAML of Microsoft workflows made with the designer (22 workflows read with `DwmLab scan`).
 - **Accepted**: written by `DwmLab setup` in the shape of the Microsoft workflows, accepted by Dataverse (the online validation refuses any shape it does not support) and run with the expected result.

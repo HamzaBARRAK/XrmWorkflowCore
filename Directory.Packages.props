@@ -1,0 +1,10 @@
+<Project>
+  <!-- Central package versions. The library itself has no dependency: these are for the tests only. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- xunit.v3 runs on Microsoft.Testing.Platform (opted in by global.json): no VSTest adapter needed. -->
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+</Project>
