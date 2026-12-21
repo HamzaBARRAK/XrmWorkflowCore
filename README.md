@@ -97,17 +97,17 @@ foreach (var step in workflow.AllSteps.OfType<CustomActivityStep>())
 {
     foreach (var input in step.Inputs)
     {
-        EvaluationResult result = ValueEvaluator.EvaluateInput(step, input.Key, new AccountValues(), options);
-        switch (result.Status)
+        EvaluationResult evaluation = ValueEvaluator.EvaluateInput(step, input.Key, new AccountValues(), options);
+        switch (evaluation.Status)
         {
             case EvaluationStatus.Complete:
-                Console.WriteLine($"{input.Key} = {result.Value!.DisplayText} ({result.Value.Kind})");
+                Console.WriteLine($"{input.Key} = {evaluation.Value!.DisplayText} ({evaluation.Value.Kind})");
                 break;
             case EvaluationStatus.NotSet:
                 Console.WriteLine($"{input.Key}: left empty, use the default value of the activity");
                 break;
             case EvaluationStatus.InputRequired:
-                Console.WriteLine($"{input.Key}: type the value ({result.Reason}: {result.Message})");
+                Console.WriteLine($"{input.Key}: type the value ({evaluation.Reason}: {evaluation.Message})");
                 break;
         }
     }
