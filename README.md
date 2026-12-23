@@ -6,7 +6,8 @@
 
 Reads the XAML of **classic Dataverse (Dynamics 365) workflows** into a neutral, typed model: steps, conditions, values,
 waits, e-mails, child workflows, actions and custom workflow activities, **evaluates their values** for a given record,
-and **analyses their complexity**: score, level, recommended target and the reasons of the verdict.
+and **analyses their complexity**: score, level, recommended target and the reasons of the verdict. It also gives the
+columns set by **business rules** and the columns read by **calculated column** definitions.
 
 - **Never executes anything**: the XAML is loaded as XML and read; no Windows Workflow Foundation, no Dataverse SDK.
 - **Never throws**: an activity it does not recognise becomes an `UnknownStep` with the reason; invalid XAML gives a
@@ -183,6 +184,36 @@ never change from one version to the next, new ones may be added; `AnalysisVersi
 version and the settings, and its `Fingerprint` changes only when a rule or a setting changes; the effort of a workflow
 never includes the one of its child workflows.
 
+### Reading a business rule or a calculated column
+
+The definitions of business rules and of calculated columns (`FormulaDefinition`) use the same activities, without
+"Update record". The parser reads them with the same call:
+
+```csharp
+XamlParseResult rule = WorkflowXamlParser.Parse(businessRuleXaml, "account");
+
+foreach (Step step in rule.Steps.SelectMany(s => new[] { s }.Concat(s.Children)))
+{
+    switch (step)
+    {
+        case SetFieldValueStep set:        // "Set field value" / "Set default value"
+            Console.WriteLine($"{set.Record.Entity}: {string.Join(", ", set.Assignments)}{(set.IsDefaultValue ? " (default)" : "")}");
+            break;
+        case ImplicitUpdateStep columns:   // columns set on the primary record, saved by the platform
+            Console.WriteLine($"{columns.Record.Entity}: {string.Join(", ", columns.Assignments)}");
+            break;
+    }
+}
+
+// Columns a calculated column is computed from: every column the definition reads, used by a step or not.
+XamlParseResult formula = WorkflowXamlParser.Parse(formulaDefinition, "account");
+var sources = formula.FieldsRead.Where(f => f.Record.Kind == RecordKind.Primary).Select(f => f.Attribute);
+```
+
+Each step stays in the branch of its condition (`ConditionStep.Branches`). The other actions of business rules (show an
+error message, set business required, set visibility, lock or unlock, recommendation) write no data and are not read yet:
+they become `UnknownStep`.
+
 ## Model
 
 | Type | What it holds |
@@ -194,7 +225,10 @@ never includes the one of its child workflows.
 | `AssignStep`, `SetStateStep` | Record and new owner; record and state / status. |
 | `SendEmailStep` | E-mail columns (to, cc, subject, body…), or the template used. |
 | `ConditionStep` | Branches (`ConditionBranch`): If, Otherwise if, Otherwise. |
-| `WaitStep` | Timeout (`Until`) or wait condition (`Condition`), with the steps run after it. |
+| `WaitStep` | Timeout (`Until`) or wait condition (`Condition`), with the steps run after it, and `OtherBranches` when the wait has several branches. |
+| `SetFieldValueStep` | Business rule "Set field value" or "Set default value": record and table, columns set, value when known. |
+| `ImplicitUpdateStep` | Columns set on the primary record with no step saving them (business rule, calculated column). |
+| `XamlParseResult` | `Steps`, `Error`, and `FieldsRead`: every column the definition reads, used by a step or not. |
 | `ChildWorkflowStep` | Child workflow id and the record it runs on. |
 | `ActionStep` | Perform action: message, bound table, inputs and outputs. |
 | `CustomActivityStep` | Custom workflow activity: class, assembly, inputs and outputs. |
@@ -227,8 +261,10 @@ The tests run on .NET Framework 4.8 and .NET 10 in the CI.
 
 ## Known limitations
 
-- **Classic workflows only** (category 0 of the `workflow` table). Dialogs, business rules, actions definitions and
-  business process flows are not read.
+- **Classic workflows** (category 0 of the `workflow` table). Of business rules (category 2) and calculated column
+  definitions, only the columns set and read are given; dialogs, actions definitions and business process flows are not
+  read. The shapes of business rules come from synthetic definitions and are not yet checked on an environment (see
+  [docs/xaml-activities.md](docs/xaml-activities.md)).
 - **The XAML is not the whole workflow**: the trigger, mode, scope and run-as come from other columns of the `workflow`
   table; pass them to `WorkflowModel` and `WorkflowTrigger.FromColumns`.
 - **No metadata**: table and column names are read as written in the XAML; the parser does not check that they exist or
@@ -279,7 +315,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Versioning
 
 Dated versions (`1.yyyy.M.d`), as the other packages of the author. The public API only grows: `dotnet pack` compares it
-with the published 1.2026.12.21 (package validation) and fails on any breaking change. Changes are listed in
+with the published 1.2026.12.23 (package validation) and fails on any breaking change. Changes are listed in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence

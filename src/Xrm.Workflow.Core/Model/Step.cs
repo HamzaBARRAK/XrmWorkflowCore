@@ -38,7 +38,7 @@ namespace Xrm.Workflow.Core.Model
         public override string ToString() => Id + (Description == null ? string.Empty : ": " + Description);
     }
 
-    /// <summary>A column set by a Create, Update or Send email step.</summary>
+    /// <summary>A column set by a Create, Update, Send email, Set field value or Set default value step.</summary>
     public sealed class FieldAssignment
     {
         /// <summary>Creates the assignment of <paramref name="value"/> to the column <paramref name="attribute"/>.</summary>
@@ -215,11 +215,27 @@ namespace Xrm.Workflow.Core.Model
     {
         /// <summary>Creates a wait on <paramref name="condition"/> or until the date <paramref name="until"/>, followed by <paramref name="steps"/>.</summary>
         public WaitStep(string id, string? description, ConditionExpression? condition, ValueExpression? until, IEnumerable<Step> steps)
+            : this(id, description, condition, until, steps, Enumerable.Empty<ConditionBranch>())
+        {
+        }
+
+        /// <summary>
+        /// Creates a wait whose first branch is <paramref name="condition"/> (or the date <paramref name="until"/>) followed by
+        /// <paramref name="steps"/>, and whose other branches are <paramref name="otherBranches"/>.
+        /// </summary>
+        public WaitStep(
+            string id,
+            string? description,
+            ConditionExpression? condition,
+            ValueExpression? until,
+            IEnumerable<Step> steps,
+            IEnumerable<ConditionBranch> otherBranches)
             : base(id, description)
         {
             Condition = condition;
             Until = until;
             Steps = steps.ToList();
+            OtherBranches = otherBranches.ToList();
         }
 
         /// <summary>Condition waited for; null for a pure timeout.</summary>
@@ -228,15 +244,21 @@ namespace Xrm.Workflow.Core.Model
         /// <summary>Date waited for (timeout); null for a pure wait condition.</summary>
         public ValueExpression? Until { get; }
 
-        /// <summary>Steps run once the wait ends.</summary>
+        /// <summary>Steps run once the wait ends (the first branch).</summary>
         public IReadOnlyList<Step> Steps { get; }
+
+        /// <summary>
+        /// Branches of the wait after the first one, in designer order, each with its condition (null for an Otherwise) and its
+        /// steps; empty for a wait with one branch.
+        /// </summary>
+        public IReadOnlyList<ConditionBranch> OtherBranches { get; }
 
         /// <summary>True for a timeout (wait until a date), false for a wait condition.</summary>
         public bool IsTimeout => Until != null && Condition == null;
         /// <inheritdoc />
         public override string Kind => IsTimeout ? "Wait (timeout)" : "Wait condition";
         /// <inheritdoc />
-        public override IEnumerable<Step> Children => Steps;
+        public override IEnumerable<Step> Children => Steps.Concat(OtherBranches.SelectMany(b => b.Steps));
         /// <inheritdoc />
         public override IEnumerable<FieldValue> Fields => (Condition?.Fields ?? Enumerable.Empty<FieldValue>()).Concat(Until?.Fields ?? Enumerable.Empty<FieldValue>());
         /// <inheritdoc />
@@ -359,6 +381,62 @@ namespace Xrm.Workflow.Core.Model
         /// <inheritdoc />
         public override string Summary => MessageName + (Entity == null ? string.Empty : " on " + Entity)
             + " (in: " + string.Join(", ", Inputs.Select(i => i.Key)) + "; out: " + string.Join(", ", Outputs) + ")";
+    }
+
+    /// <summary>
+    /// Business rule "Set field value" (<c>SetAttributeValue</c>) or "Set default value" (<c>SetDefaultValue</c>): sets
+    /// columns of a record of the form. Only found in business rules.
+    /// </summary>
+    public sealed class SetFieldValueStep : Step
+    {
+        /// <summary>Creates the step setting <paramref name="fields"/> on <paramref name="record"/>, as default values when <paramref name="isDefaultValue"/> is true.</summary>
+        public SetFieldValueStep(string id, string? description, RecordReference record, IEnumerable<FieldAssignment> fields, bool isDefaultValue)
+            : base(id, description)
+        {
+            Record = record;
+            Assignments = fields.ToList();
+            IsDefaultValue = isDefaultValue;
+        }
+
+        /// <summary>Record whose columns are set; its <see cref="RecordReference.Entity"/> is the table of the activity.</summary>
+        public RecordReference Record { get; }
+        /// <summary>Columns set, with their value; an <see cref="UnknownValue"/> when the definition does not give it.</summary>
+        public IReadOnlyList<FieldAssignment> Assignments { get; }
+        /// <summary>True for "Set default value", false for "Set field value".</summary>
+        public bool IsDefaultValue { get; }
+        /// <inheritdoc />
+        public override string Kind => IsDefaultValue ? "Set default value" : "Set field value";
+        /// <inheritdoc />
+        public override IEnumerable<FieldValue> Fields => Assignments.SelectMany(a => a.Value.Fields);
+        /// <inheritdoc />
+        public override string Summary => (IsDefaultValue ? "Set the default value of " : "Set ") + Record + " (" + string.Join(", ", Assignments.Select(a => a.Attribute)) + ")";
+    }
+
+    /// <summary>
+    /// Columns set on the primary record with no step saving them after: no "Update record", "Set field value" or "Set default
+    /// value" in the same branch. In a business rule or a calculated column definition, the platform applies them itself. The
+    /// classic designer always saves them with an "Update record", so in a classic workflow this only comes from an edited
+    /// definition.
+    /// </summary>
+    public sealed class ImplicitUpdateStep : Step
+    {
+        /// <summary>Creates the step for the columns <paramref name="fields"/> left set on <paramref name="record"/>.</summary>
+        public ImplicitUpdateStep(string id, string? description, RecordReference record, IEnumerable<FieldAssignment> fields) : base(id, description)
+        {
+            Record = record;
+            Assignments = fields.ToList();
+        }
+
+        /// <summary>Record whose columns are set (the primary record).</summary>
+        public RecordReference Record { get; }
+        /// <summary>Columns set, in designer order, with their value.</summary>
+        public IReadOnlyList<FieldAssignment> Assignments { get; }
+        /// <inheritdoc />
+        public override string Kind => "Columns set (no update)";
+        /// <inheritdoc />
+        public override IEnumerable<FieldValue> Fields => Assignments.SelectMany(a => a.Value.Fields);
+        /// <inheritdoc />
+        public override string Summary => "Set " + Record + " (" + string.Join(", ", Assignments.Select(a => a.Attribute)) + ") without an update";
     }
 
     /// <summary>An activity the parser does not recognise. Never an error: it goes to the gap report.</summary>

@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.2026.12.24] - 2026-12-24
+
+Reads business rules and calculated column definitions, keeps every branch of a wait, and fixes the date of a wait that
+contains another wait. Nothing of 1.2026.12.23 changes or disappears: `dotnet pack` checks it against the published
+package (package validation, baseline 1.2026.12.23).
+
+### Added
+
+- `SetFieldValueStep`: the business rule actions "Set field value" (`SetAttributeValue`) and "Set default value"
+  (`SetDefaultValue`), one step per action, in the branch where it is placed. It gives the record and its table, the
+  columns set (from the `Attribute` or `AttributeName` argument, or from the columns set just before the action, the way
+  the designer writes it), whether it is a default value, and the value when the definition gives it.
+- `ImplicitUpdateStep`: columns set on the primary record that no step saves after them (no "Update record", "Set field
+  value" or "Set default value" in the same branch), as in business rules and calculated column definitions. The step is
+  placed at the end of the branch where the columns are set.
+- `XamlParseResult.FieldsRead`: every column the definition reads, whether a step uses it or not. For a calculated column
+  definition, these are the columns it is computed from.
+- `WaitStep.OtherBranches`: the branches of a wait after the first one, with their condition and their steps. Their steps
+  are now part of `Step.Children` and `WorkflowModel.AllSteps`.
+- `corpus/synthetic`: `syn-08` to `syn-13` (business rules, calculated column, wait with two branches).
+
+### Fixed
+
+- A wait until a date column of the record ("2 minutes after created on") whose steps contain another wait was read with
+  the date of the inner wait ("1 day after now"): the parser took the first timeout written in the XAML, which is the one
+  of the inner wait. Each wait now reads its own timeout, and the column (`createdon`) is one of its `Fields`. Seen on the
+  reference workflow WMREF-11.
+
+### Unchanged
+
+- The complexity analysis (rules version 1, same weights and thresholds): the verdicts of the reference workflows do not
+  change. Business rule steps (`SetFieldValueStep`, `ImplicitUpdateStep`) are not scored, since the analysis is for
+  classic workflows. The steps of the other branches of a wait are now counted, as the steps of any branch.
+- None of these shapes occurs in the classic workflows of the corpus (14 reference workflows and `syn-01` to `syn-07`):
+  their steps read as before, apart from the fixed wait date.
+
 ## [1.2026.12.23] - 2026-12-23
 
 Adds the complexity analysis of Dataverse Workflow Migrator, so that every tool gives the same verdict. Nothing of
@@ -56,6 +92,7 @@ First version. The parser and the model are extracted with their history from Da
 - `EvaluatedValue`, `ValueKind`, `RecordId`, `EvaluationOptions` (execution time, format provider).
 - XML documentation of the whole public API, in the package.
 
-[Unreleased]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.23...HEAD
+[Unreleased]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.24...HEAD
+[1.2026.12.24]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.23...v1.2026.12.24
 [1.2026.12.23]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.21...v1.2026.12.23
 [1.2026.12.21]: https://github.com/HamzaBARRAK/XrmWorkflowCore/releases/tag/v1.2026.12.21

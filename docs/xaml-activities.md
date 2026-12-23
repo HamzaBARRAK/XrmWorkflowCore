@@ -30,10 +30,27 @@ Activities are matched on their class name only: `Version`, `Culture` and `Publi
 | Condition test | `EvaluateCondition` | `ConditionOperator` (`Equal`, `NotEqual`, `In`, `NotIn`, `Null`, `NotNull`…), `Operand`, `Parameters`, `Result` | Seen |
 | And / Or | `EvaluateLogicalCondition` | `LogicalOperator`, `LeftOperand`, `RightOperand`, `Result` | Seen |
 | Wait condition | `ConditionSequence` with `Wait` = True, `WaitBranchStepN` branches | first branch condition and steps; parallel timeout branches | Seen |
-| Wait (timeout) | `ConditionSequence` with `Wait` = True, `WaitTimeoutStepN`, `Postpone` in `Else` | `PostponeUntil` (`span.Add(DateTime.UtcNow)` or a computed date; the `IIf(IsNothing(x), DateTime.MaxValue, x)` guard is ignored) | Seen |
+| Wait with several branches | `ConditionSequence` with `Wait` = True and a second branch (`Else` holding steps, or another `ConditionBranch`) | condition and steps of every branch (`WaitStep.OtherBranches`) | Not yet seen (synthetic) |
+| Wait (timeout) | `ConditionSequence` with `Wait` = True, `WaitTimeoutStepN`, `Postpone` in `Else` | `PostponeUntil` of the wait itself, not of a wait nested in its steps (`span.Add(DateTime.UtcNow)` or a computed date; the `IIf(IsNothing(x), DateTime.MaxValue, x)` guard is ignored) | Seen |
 | Perform action | `InvokeSdkMessageActivity` (`clr-namespace:Microsoft.Crm.Workflow.Activities`) | `SdkMessageName`, `SdkMessageEntityName`, `InvokeSdkMessageActivity.Arguments` (inputs and outputs) | Seen |
 | Custom workflow activity | `ActivityReference` whose class is outside `Microsoft.Crm.Workflow.*`, `Microsoft.Xrm.Sdk.*`, `System.*` (Microsoft solution activities included) | `InArgument` / `OutArgument` keyed by `x:Key` | Seen |
 | Assign record | `AssignEntity` | `Entity`, `EntityId`, `EntityName`, `Owner` (a fixed user is wrapped twice: `Guid` + `"UniqueIdentifier"`, `EntityReference` + `"Lookup"`, then `EntityReference` + `"Owner"`) | Seen (workflow made in the designer) |
 | Send e-mail from a template | `SendEmailFromTemplate` | `Entity` (created e-mail: `to`…), `TemplateId` (literal id), `RegardingId`, `RegardingType` | Seen (workflow made in the designer) |
 
 Ignored plumbing: `Assign`, `Persist`, `Variable`, `x:Null`, property elements (`Sequence.Variables`, `…TargetType`).
+
+## Business rules and calculated columns
+
+Business rules (category 2 of the `workflow` table) and calculated column definitions (`FormulaDefinition` of the column
+metadata) use the same activities, without "Update record". These shapes come from synthetic definitions
+(`corpus/synthetic/syn-08` to `syn-12`) and are **not yet seen** on an environment.
+
+| Designer action | XAML | Arguments read | Step |
+| --- | --- | --- | --- |
+| Set field value | `SetAttributeValue` (`Microsoft.Xrm.Sdk.Workflow.Activities`) | `Entity`, `EntityName`, `Attribute` or `AttributeName`; without them, the columns of the `SetEntityProperty` just before it | `SetFieldValueStep` |
+| Set default value | `SetDefaultValue` | as above | `SetFieldValueStep` with `IsDefaultValue` |
+| Columns set by the platform | `SetEntityProperty` on the primary record saved by no step in its branch | `Attribute`, `Value` | `ImplicitUpdateStep` at the end of the branch |
+| Columns a calculated column reads | `GetEntityProperty` | `Attribute`, `Entity` | `XamlParseResult.FieldsRead` |
+
+The other actions of business rules (show an error message, set business required, set visibility, lock or unlock,
+recommendation) write no data and become `UnknownStep`.

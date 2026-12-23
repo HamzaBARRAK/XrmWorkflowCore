@@ -14,13 +14,26 @@ namespace Xrm.Workflow.Core.Parsing
     {
         /// <summary>Creates a result; <paramref name="error"/> is null when the XAML was read.</summary>
         public XamlParseResult(IEnumerable<Step> steps, string? error)
+            : this(steps, error, Enumerable.Empty<FieldValue>())
+        {
+        }
+
+        /// <summary>Creates a result with the columns read by the definition; <paramref name="error"/> is null when the XAML was read.</summary>
+        public XamlParseResult(IEnumerable<Step> steps, string? error, IEnumerable<FieldValue> fieldsRead)
         {
             Steps = steps.ToList();
             Error = error;
+            FieldsRead = fieldsRead.ToList();
         }
 
         /// <summary>Top-level steps in designer order; empty when <see cref="Error"/> is set.</summary>
         public IReadOnlyList<Step> Steps { get; }
+
+        /// <summary>
+        /// Every column the definition reads (<c>GetEntityProperty</c>), whether a step uses it or not, distinct, in document
+        /// order; empty when <see cref="Error"/> is set. <see cref="Step.Fields"/> only gives the columns a step uses.
+        /// </summary>
+        public IReadOnlyList<FieldValue> FieldsRead { get; }
         /// <summary>Why the XAML could not be read at all; null on success.</summary>
         public string? Error { get; }
     }
@@ -56,7 +69,9 @@ namespace Xrm.Workflow.Core.Parsing
 
             try
             {
-                return new XamlParseResult(new Session(document, primaryEntity?.ToLowerInvariant()).Read(), null);
+                var session = new Session(document, primaryEntity?.ToLowerInvariant());
+                var steps = session.Read();
+                return new XamlParseResult(steps, null, session.FieldsRead);
             }
             catch (Exception ex)
             {
@@ -75,6 +90,20 @@ namespace Xrm.Workflow.Core.Parsing
 
             public string Id { get; }
             public string? Description { get; }
+        }
+
+        private sealed class AssignmentOrigin
+        {
+            public AssignmentOrigin(int block, XElement element, int order)
+            {
+                Block = block;
+                Element = element;
+                Order = order;
+            }
+
+            public int Block { get; }
+            public XElement Element { get; }
+            public int Order { get; }
         }
 
         private sealed class Session
@@ -113,6 +142,12 @@ namespace Xrm.Workflow.Core.Parsing
             /// <summary>Variables written by an output argument or an Assign: never read as empty values.</summary>
             private readonly HashSet<string> _written = new HashSet<string>(StringComparer.Ordinal);
             private readonly HashSet<string> _resolving = new HashSet<string>(StringComparer.Ordinal);
+            private readonly List<FieldValue> _fieldsRead = new List<FieldValue>();
+
+            /// <summary>Where each pending assignment was made: its block (definition, branch), its element and its rank.</summary>
+            private readonly Dictionary<FieldAssignment, AssignmentOrigin> _assignedIn = new Dictionary<FieldAssignment, AssignmentOrigin>();
+            private int _blocks;
+            private int _block;
             private int _anonymous;
 
             public Session(XDocument document, string? primaryEntity)
@@ -121,12 +156,14 @@ namespace Xrm.Workflow.Core.Parsing
                 _primaryEntity = primaryEntity;
             }
 
+            public IReadOnlyList<FieldValue> FieldsRead => _fieldsRead;
+
             public List<Step> Read()
             {
                 var root = _document.Root!;
                 RegisterProducers(root);
                 var workflow = root.DescendantsAndSelf().FirstOrDefault(e => e.Name.LocalName == "Workflow") ?? root;
-                return ReadActivities(Activities(workflow));
+                return ReadBlock(Activities(workflow));
             }
 
             // ----- Variables -----
@@ -143,6 +180,8 @@ namespace Xrm.Workflow.Core.Parsing
                     {
                         case "GetEntityProperty":
                             Register(Attr(el, "Value"), el);
+                            if (FromProducer(el) is FieldValue read && !_fieldsRead.Any(f => f.Record.Equals(read.Record) && string.Equals(f.Attribute, read.Attribute, StringComparison.Ordinal)))
+                                _fieldsRead.Add(read);
                             break;
                         case "EvaluateExpression":
                         case "EvaluateCondition":
@@ -441,6 +480,54 @@ namespace Xrm.Workflow.Core.Parsing
                 return steps;
             }
 
+            /// <summary>The activities of a block (the definition or a branch), ended by the columns left set on the primary record.</summary>
+            private List<Step> ReadBlock(IEnumerable<XElement> activities)
+            {
+                var steps = new List<Step>();
+                ReadInBlock(() =>
+                {
+                    foreach (var activity in activities) ReadActivity(activity, steps);
+                }, steps);
+                return steps;
+            }
+
+            private void ReadInBlock(Action read, List<Step> steps)
+            {
+                var outer = _block;
+                _block = ++_blocks;
+                try
+                {
+                    read();
+                    AddImplicitUpdates(steps);
+                }
+                finally
+                {
+                    _block = outer;
+                }
+            }
+
+            /// <summary>Columns of the primary record set in the current block and saved by no step: one implicit step per record.</summary>
+            private void AddImplicitUpdates(List<Step> steps)
+            {
+                var keys = _pending.Keys
+                    .Select(k => new { Key = k, Left = _pending[k].Where(a => _assignedIn[a].Block == _block).ToList() })
+                    .Where(k => k.Left.Count > 0)
+                    .OrderBy(k => k.Left.Min(a => _assignedIn[a].Order))
+                    .ToList();
+                foreach (var entry in keys)
+                {
+                    var key = entry.Key;
+                    var left = entry.Left;
+                    var first = _assignedIn[left[0]].Element;
+                    var record = Record(Attr(first, "Entity"), Attr(first, "EntityName"));
+                    if (record.Kind != RecordKind.Primary) continue;
+                    _pending[key].RemoveAll(left.Contains);
+                    if (_pending[key].Count == 0) _pending.Remove(key);
+                    var label = Label(first);
+                    steps.Add(new ImplicitUpdateStep(label.Id, label.Description, record, left));
+                }
+            }
+
             private void ReadActivity(XElement el, List<Step> steps)
             {
                 if (IsCustomActivity(el))
@@ -461,6 +548,10 @@ namespace Xrm.Workflow.Core.Parsing
                         return;
                     case "SetEntityProperty":
                         RecordAssignment(el);
+                        return;
+                    case "SetAttributeValue":
+                    case "SetDefaultValue":
+                        steps.Add(SetFieldValue(el, kind == "SetDefaultValue"));
                         return;
                     case "UpdateEntity":
                     {
@@ -569,16 +660,22 @@ namespace Xrm.Workflow.Core.Parsing
                 }
                 if (others.Count > 0) branches.Add(new ConditionBranch(null, others));
 
-                if (!string.Equals(Arg(el, "Wait"), "True", StringComparison.OrdinalIgnoreCase))
+                if (!IsWait(el))
                     return new ConditionStep(label.Id, label.Description, branches);
 
-                var postpone = el.Descendants().FirstOrDefault(d => Kind(d) == "Postpone");
+                // The timeout of this wait, not the one of a wait nested in its steps (written before it in the XAML).
+                var postpone = el.Descendants().FirstOrDefault(d => Kind(d) == "Postpone" && ReferenceEquals(EnclosingWait(d), el));
                 var until = postpone == null ? null : ResolveValue(Arg(postpone, "PostponeUntil"));
                 var first = branches.FirstOrDefault();
                 var condition = first?.Condition;
                 if (until != null && condition is UnknownCondition) condition = null;
-                return new WaitStep(label.Id, label.Description, condition, until, first?.Steps ?? (IEnumerable<Step>)Array.Empty<Step>());
+                return new WaitStep(label.Id, label.Description, condition, until, first?.Steps ?? (IEnumerable<Step>)Array.Empty<Step>(), branches.Skip(1));
             }
+
+            private static bool IsWait(XElement el) =>
+                Kind(el) == "ConditionSequence" && string.Equals(Arg(el, "Wait"), "True", StringComparison.OrdinalIgnoreCase);
+
+            private static XElement? EnclosingWait(XElement el) => el.Ancestors().FirstOrDefault(IsWait);
 
             /// <summary>A ConditionBranch: Then becomes a branch; Else holds either the next branches (Otherwise if) or the Otherwise steps.</summary>
             private void ReadBranch(XElement branch, List<ConditionBranch> branches)
@@ -594,21 +691,19 @@ namespace Xrm.Workflow.Core.Parsing
                 if (@else == null) return;
                 var body = Kind(@else) == "Composite" ? Activities(@else).ToList() : new List<XElement> { @else };
                 var otherwise = new List<Step>();
-                foreach (var activity in body)
+                ReadInBlock(() =>
                 {
-                    if (Kind(activity) == "ConditionBranch") ReadBranch(activity, branches);
-                    else ReadActivity(activity, otherwise);
-                }
+                    foreach (var activity in body)
+                    {
+                        if (Kind(activity) == "ConditionBranch") ReadBranch(activity, branches);
+                        else ReadActivity(activity, otherwise);
+                    }
+                }, otherwise);
                 if (otherwise.Count > 0) branches.Add(new ConditionBranch(null, otherwise));
             }
 
-            private List<Step> ReadBody(XElement body)
-            {
-                if (Kind(body) == "Composite") return ReadActivities(Activities(body));
-                var steps = new List<Step>();
-                ReadActivity(body, steps);
-                return steps;
-            }
+            private List<Step> ReadBody(XElement body) =>
+                ReadBlock(Kind(body) == "Composite" ? Activities(body) : new[] { body });
 
             private Step CustomActivity(XElement el)
             {
@@ -657,7 +752,44 @@ namespace Xrm.Workflow.Core.Parsing
                 if (attribute == null || key == null) return;
                 if (!_pending.TryGetValue(key, out var list)) _pending[key] = list = new List<FieldAssignment>();
                 list.RemoveAll(a => string.Equals(a.Attribute, attribute, StringComparison.OrdinalIgnoreCase));
-                list.Add(new FieldAssignment(attribute.ToLowerInvariant(), ResolveValue(Attr(el, "Value"))));
+                var assignment = new FieldAssignment(attribute.ToLowerInvariant(), ResolveValue(Attr(el, "Value")));
+                list.Add(assignment);
+                _assignedIn[assignment] = new AssignmentOrigin(_block, el, _assignedIn.Count);
+            }
+
+            /// <summary>
+            /// Business rule "Set field value" or "Set default value". Its column is its <c>Attribute</c> (or <c>AttributeName</c>)
+            /// argument; without one, the columns set on the record just before it, the way the designer writes it.
+            /// </summary>
+            private Step SetFieldValue(XElement el, bool isDefaultValue)
+            {
+                var label = Label(el);
+                var entity = Attr(el, "Entity");
+                var record = Record(entity, Attr(el, "EntityName"));
+                var attribute = (Attr(el, "Attribute") ?? Attr(el, "AttributeName"))?.ToLowerInvariant();
+                List<FieldAssignment> fields;
+                if (attribute == null)
+                {
+                    fields = Take(entity);
+                }
+                else
+                {
+                    var key = EntityKey(entity);
+                    var set = key != null && _pending.TryGetValue(key, out var list)
+                        ? list.FirstOrDefault(a => string.Equals(a.Attribute, attribute, StringComparison.Ordinal))
+                        : null;
+                    if (set != null)
+                    {
+                        _pending[key!].Remove(set);
+                        if (_pending[key!].Count == 0) _pending.Remove(key!);
+                    }
+                    var value = Attr(el, "Value");
+                    fields = new List<FieldAssignment>
+                    {
+                        set ?? new FieldAssignment(attribute, value != null ? ResolveValue(value) : new UnknownValue("(value not in the definition)")),
+                    };
+                }
+                return new SetFieldValueStep(label.Id, label.Description, record, fields, isDefaultValue);
             }
 
             /// <summary>Columns set on an entity variable since its last Create, Update or Send.</summary>
