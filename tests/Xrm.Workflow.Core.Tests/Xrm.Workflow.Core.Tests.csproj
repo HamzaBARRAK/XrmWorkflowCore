@@ -8,11 +8,15 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <!-- DataContractJsonSerializer, to read the metadata of the reference workflows. -->
+    <Reference Include="System.Runtime.Serialization" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Xrm.Workflow.Core\Xrm.Workflow.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Synthetic XAML (corpus/synthetic) and, once exported, the reference workflows (corpus/reference). -->
+    <!-- Synthetic XAML (corpus/synthetic) and the anonymized reference workflows with their metadata (corpus/reference). -->
     <None Include="..\..\corpus\**\*.xaml;..\..\corpus\**\*.json" LinkBase="corpus" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

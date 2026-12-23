@@ -1,0 +1,20 @@
+{
+  "id": "00000006-0000-0000-0000-000000000000",
+  "name": "WMREF-06 Account fax - deactivate",
+  "primaryEntity": "account",
+  "mode": "Background",
+  "scope": "Organization",
+  "runAs": "CallingUser",
+  "triggerOnCreate": false,
+  "triggerOnDelete": false,
+  "triggerOnUpdateAttributeList": "fax",
+  "onDemand": false,
+  "subprocess": false,
+  "createStage": 40,
+  "updateStage": 40,
+  "deleteStage": 20,
+  "isActivated": true,
+  "deletesCompletedJobs": false,
+  "runs90Days": 7,
+  "historyTruncated": false
+}

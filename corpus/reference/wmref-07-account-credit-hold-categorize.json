@@ -1,0 +1,20 @@
+{
+  "id": "00000007-0000-0000-0000-000000000000",
+  "name": "WMREF-07 Account credit hold - categorize",
+  "primaryEntity": "account",
+  "mode": "Background",
+  "scope": "Organization",
+  "runAs": "CallingUser",
+  "triggerOnCreate": true,
+  "triggerOnDelete": false,
+  "triggerOnUpdateAttributeList": "creditonhold",
+  "onDemand": false,
+  "subprocess": false,
+  "createStage": 40,
+  "updateStage": 40,
+  "deleteStage": 20,
+  "isActivated": true,
+  "deletesCompletedJobs": false,
+  "runs90Days": 46,
+  "historyTruncated": false
+}

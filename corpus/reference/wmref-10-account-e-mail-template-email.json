@@ -1,0 +1,20 @@
+{
+  "id": "00000010-0000-0000-0000-000000000000",
+  "name": "WMREF-10 Account e-mail - template email",
+  "primaryEntity": "account",
+  "mode": "Background",
+  "scope": "User",
+  "runAs": "CallingUser",
+  "triggerOnCreate": true,
+  "triggerOnDelete": false,
+  "triggerOnUpdateAttributeList": null,
+  "onDemand": false,
+  "subprocess": false,
+  "createStage": 40,
+  "updateStage": 40,
+  "deleteStage": 20,
+  "isActivated": false,
+  "deletesCompletedJobs": true,
+  "runs90Days": 0,
+  "historyTruncated": false
+}

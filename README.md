@@ -5,7 +5,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Reads the XAML of **classic Dataverse (Dynamics 365) workflows** into a neutral, typed model: steps, conditions, values,
-waits, e-mails, child workflows, actions and custom workflow activities, and **evaluates their values** for a given record.
+waits, e-mails, child workflows, actions and custom workflow activities, **evaluates their values** for a given record,
+and **analyses their complexity**: score, level, recommended target and the reasons of the verdict.
 
 - **Never executes anything**: the XAML is loaded as XML and read; no Windows Workflow Foundation, no Dataverse SDK.
 - **Never throws**: an activity it does not recognise becomes an `UnknownStep` with the reason; invalid XAML gives a
@@ -16,7 +17,8 @@ waits, e-mails, child workflows, actions and custom workflow activities, and **e
 
 It is shared by several tools, starting with [Dataverse Workflow Migrator](https://github.com/HamzaBARRAK/DataverseWorkflowMigrator),
 an XrmToolBox tool that audits classic workflows and converts them to Power Automate cloud flows. It is tested on synthetic
-workflows written in the shape of the XAML produced by the classic designer, which was checked on a trial environment.
+workflows written in the shape of the XAML produced by the classic designer, which was checked on a trial environment,
+and on reference workflows read from that environment (anonymized).
 
 ## Install
 
@@ -40,6 +42,7 @@ if (result.Error != null)
 }
 
 // Optional: the whole workflow, with its context read from the other columns of the workflow table.
+// WorkflowModel.FromXaml(...) does the parsing and this in one call.
 var workflow = new WorkflowModel(
     id: workflowId,
     name: "Account follow-up",
@@ -122,11 +125,69 @@ outputs of earlier steps, columns of records created by earlier steps, operation
 and any operator or date operation not confirmed in the classic designer. `EvaluatedValue.TryConvert` converts a value
 to the type of the activity argument.
 
+### Analysing the complexity
+
+`ComplexityAnalyzer` scores a workflow, gives its level and recommends what it should become. It works offline, from the
+XAML and the columns of the `workflow` record; the run history is optional and given by the caller. It gives the same
+verdicts as the audit of Dataverse Workflow Migrator.
+
+```csharp
+using Xrm.Workflow.Core.Analysis;
+using Xrm.Workflow.Core.Model;
+
+var model = WorkflowModel.FromXaml(workflowId, name, "account", WorkflowMode.Background, WorkflowScope.Organization,
+    WorkflowRunAs.Owner, WorkflowTrigger.FromColumns(triggerOnCreate: true, triggerOnDelete: false, triggerOnUpdateAttributeList: null),
+    xaml);
+
+// Run history over the last 90 days (AnalysisSettings.UnusedAfterDays), counted by the caller from the system jobs.
+// WorkflowUsage.Unknown, Truncated(...) and Purged(...) never lead to Deactivate.
+var usage = WorkflowUsage.Known(isActivated: true, recentRuns: 37);
+
+WorkflowAssessment assessment = new ComplexityAnalyzer().Assess(model, usage);
+
+Console.WriteLine($"{assessment.Complexity.Level}, score {assessment.Complexity.Score}: {assessment.Target}, {assessment.EffortDays} day(s)");
+foreach (ScoreItem item in assessment.Complexity.Items)
+    Console.WriteLine($"  {item.Code}: {item.Count}, {item.Points} points");
+foreach (AnalysisReason reason in assessment.Reasons)
+    Console.WriteLine($"  {reason.Code} {reason.Value} {reason.StepId}");   // custom_activity Sample.Discount CustomActivityStep3
+Console.WriteLine(assessment.Version.Fingerprint);                         // rules=1;weights=1,2,3,…
+
+// Child workflows are assessed on their own; compose the chains with:
+IReadOnlyList<Guid> children = model.ChildWorkflowIds;
+```
+
+| Level | Score (default thresholds) |
+|---|---|
+| `Simple` | up to 10 |
+| `Medium` | 11 to 25 |
+| `Complex` | 26 to 50 |
+| `Redesign` | above 50, or the XAML cannot be read |
+
+The score adds, per element: automatic step 1, condition branch 2, nesting level beyond the first 3, distinct related
+record 2, e-mail from a template 3, wait for a duration 3, wait condition 8, child workflow 4, custom workflow activity 10,
+"Perform action" 4, unknown activity 5, and 5 once for a real-time workflow. Every weight and threshold, and the effort per
+level (0.25, 0.5, 1.5 and 3 days), can be changed in `AnalysisSettings`.
+
+The target is the first rule that applies:
+
+1. `Deactivate`: activated, started on a record event, background, history `Known` with no run over the period;
+2. `Redesign`: the level is Redesign;
+3. `Plugin`: real-time workflow;
+4. `ChildFlow`: only started as a child workflow;
+5. `InstantFlow`: only started on demand;
+6. `CloudFlow`: any other workflow.
+
+**Guarantees**, covered by tests: the same inputs and settings always give the same verdict, whatever the culture; an
+unreadable XAML never throws (level and target Redesign, reason `unreadable_xaml`); the reason codes (`ReasonCodes`)
+never change from one version to the next, new ones may be added; `AnalysisVersion` gives the package version, the rules
+version and the settings, and its `Fingerprint` changes only when a rule or a setting changes; the effort of a workflow
+never includes the one of its child workflows.
+
 ## Model
 
 | Type | What it holds |
 |---|---|
-| `WorkflowModel` | Id, name, primary table, mode (background / real-time), scope, run-as, trigger and steps; `AllSteps` walks the tree. |
+| `WorkflowModel` | Id, name, primary table, mode (background / real-time), scope, run-as, trigger and steps; `AllSteps` walks the tree, `ChildWorkflowIds` lists the child workflows started, `FromXaml` parses and builds the model in one call. |
 | `WorkflowTrigger` | Create, Update (with the watched columns), Delete, on demand, child; stages. `FromColumns` reads the `workflow` columns. |
 | `Step` | Base of every step: designer id (`UpdateStep3`), description, `Kind`, `Summary`, `Children`, `Fields` (columns read). |
 | `CreateStep`, `UpdateStep` | Table or record, and the columns set (`FieldAssignment`). |
@@ -145,6 +206,10 @@ to the type of the activity argument.
 | `ValueEvaluator` | `Evaluate` (any value) and `EvaluateInput` (an input of a custom activity step) give an `EvaluationResult`: `Complete` with an `EvaluatedValue`, `InputRequired` with an `EvaluationReason` and a message, or `NotSet`. |
 | `EvaluatedValue` | Kind (`ValueKind`), CLR value (`RecordId` for a lookup), `DisplayText`, `TryConvert`. |
 | `IRecordValueSource` | Implemented by the caller: column values of the primary and related records. |
+| `ComplexityAnalyzer` | `Analyze` gives a `ComplexityResult` (score, `ComplexityLevel`, `ScoreItem` lines, reasons); `Assess` adds the `RecommendedTarget`, its `TargetReason`, the effort and the `AnalysisVersion`, in a `WorkflowAssessment`. |
+| `AnalysisSettings` | Weights, level thresholds, effort per level and period of the run history. |
+| `WorkflowUsage` | Run history given by the caller: `Known`, `Truncated`, `Purged` or `Unknown`. |
+| `AnalysisReason`, `ReasonCodes` | One reason of a verdict: stable code, value (activity class, child workflow id, lookup…), step id and an English message. |
 
 The activities and argument shapes recognised, and how each one was checked, are listed in
 [docs/xaml-activities.md](docs/xaml-activities.md).
@@ -174,6 +239,9 @@ The tests run on .NET Framework 4.8 and .NET 10 in the CI.
 - **Custom workflow activities are opaque**: their class, assembly, inputs and outputs are read, not what they do.
 - **Nothing is executed**: the workflow is never run. `ValueEvaluator` computes values only, never conditions, and
   never runs earlier steps; date operators are limited to the shape confirmed in the designer (a date plus a duration).
+- **The analysis sizes the work, it does not convert**: the score counts what the workflow contains, not what a given
+  conversion tool can generate. The run history (and so the target Deactivate) depends on what the caller reads from the
+  system jobs.
 
 ## Using it inside an XrmToolBox tool
 
@@ -190,9 +258,10 @@ Dataverse Workflow Migrator does this in the `MergeLibraries` target of its plug
 ## Repository
 
 ```
-src/Xrm.Workflow.Core/          netstandard2.0   parser (Parsing), model (Model) and value evaluator (Evaluation)
-tests/Xrm.Workflow.Core.Tests/  net48 + net10.0  tests on the synthetic corpus, on both runtimes
+src/Xrm.Workflow.Core/          netstandard2.0   parser (Parsing), model (Model), value evaluator (Evaluation), analysis (Analysis)
+tests/Xrm.Workflow.Core.Tests/  net48 + net10.0  tests on both corpora, on both runtimes
 corpus/synthetic/               hand-written workflow XAML (never exported from an environment)
+corpus/reference/               WMREF reference workflows read from a test environment, anonymized, with their metadata
 docs/xaml-activities.md         activities and arguments recognised, and how they were checked
 build/Pack.ps1                  build, test and pack in artifacts\
 ```
@@ -209,8 +278,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Versioning
 
-Dated versions (`1.yyyy.M.d`), as the other packages of the author. The public API only grows; any change that breaks it
-is announced in [CHANGELOG.md](CHANGELOG.md).
+Dated versions (`1.yyyy.M.d`), as the other packages of the author. The public API only grows: `dotnet pack` compares it
+with the published 1.2026.12.21 (package validation) and fails on any breaking change. Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 

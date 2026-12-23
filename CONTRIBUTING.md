@@ -28,5 +28,8 @@ dotnet test --solution Xrm.Workflow.Core.sln -c Release
   environment), a parser test and a line in `docs/xaml-activities.md`.
 - The library stays without any dependency (`DependencyTests`): it is loaded by several tools in the same process.
 - Versions are dated (`1.yyyy.M.d`). The public API only grows: a change that breaks it is avoided, or announced in
-  `CHANGELOG.md` under *Changed* or *Removed*.
+  `CHANGELOG.md` under *Changed* or *Removed*. `dotnet pack` checks it against the published 1.2026.12.21.
+- The analysis gives the same verdicts as Dataverse Workflow Migrator: a change of score, level or target for the same
+  inputs increases `AnalysisVersion.CurrentRulesVersion` and is described in `CHANGELOG.md`. Reason codes
+  (`ReasonCodes`) are never renamed or removed.
 - Keep the style of the surrounding code.

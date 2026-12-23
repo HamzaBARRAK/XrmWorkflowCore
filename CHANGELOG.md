@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.2026.12.23] - 2026-12-23
+
+Adds the complexity analysis of Dataverse Workflow Migrator, so that every tool gives the same verdict. Nothing of
+1.2026.12.21 changes or disappears: `dotnet pack` now checks it against the published package (package validation).
+
+### Added
+
+- `ComplexityAnalyzer` (namespace `Xrm.Workflow.Core.Analysis`): `Analyze` scores a workflow and gives its level
+  (`ComplexityLevel`: Simple, Medium, Complex, Redesign) with the score lines (`ScoreItem`); `Assess` adds the
+  recommended target (`RecommendedTarget`: CloudFlow, ChildFlow, InstantFlow, Plugin, Redesign, Deactivate), its
+  `TargetReason`, the indicative effort in days and the `AnalysisVersion`, in a `WorkflowAssessment`. Offline: from the
+  model only, and an optional run history.
+- `AnalysisSettings`: weights, thresholds, effort per level and period of the history, with the defaults of the migrator.
+- `WorkflowUsage`: run history given by the caller, `Known`, `Truncated`, `Purged` or `Unknown`. Only a known history
+  with no run leads to Deactivate; real-time workflows always have an unknown history.
+- `AnalysisReason` and `ReasonCodes`: every reason of a verdict has a stable code (`custom_activity`, `wait_condition`,
+  `child_workflow`, `target_on_demand_only`…), a value (activity class, child workflow id, lookup column, template id),
+  the step it comes from and an English message. Codes never change from one version to the next.
+- `AnalysisVersion`: package version, rules version and settings of an analysis, with a `Fingerprint` to detect a change
+  of analysis between two audits.
+- `WorkflowModel.FromXaml`: parses the XAML and builds the model in one call.
+- `WorkflowModel.ChildWorkflowIds`: the child workflows a workflow starts, so callers can compose the chains. The effort
+  of a workflow never includes the one of its children.
+- `corpus/reference`: 14 WMREF reference workflows read from a test environment, anonymized, with their metadata; the
+  tests check that they get the verdicts of Dataverse Workflow Migrator 1.2026.12.21.
+
 ## [1.2026.12.21] - 2026-12-21
 
 First version. The parser and the model are extracted with their history from Dataverse Workflow Migrator 1.2026.12.20.
@@ -30,5 +56,6 @@ First version. The parser and the model are extracted with their history from Da
 - `EvaluatedValue`, `ValueKind`, `RecordId`, `EvaluationOptions` (execution time, format provider).
 - XML documentation of the whole public API, in the package.
 
-[Unreleased]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.21...HEAD
+[Unreleased]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.23...HEAD
+[1.2026.12.23]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.21...v1.2026.12.23
 [1.2026.12.21]: https://github.com/HamzaBARRAK/XrmWorkflowCore/releases/tag/v1.2026.12.21

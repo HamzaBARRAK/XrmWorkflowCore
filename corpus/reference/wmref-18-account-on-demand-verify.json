@@ -1,0 +1,20 @@
+{
+  "id": "00000018-0000-0000-0000-000000000000",
+  "name": "WMREF-18 Account on demand - verify",
+  "primaryEntity": "account",
+  "mode": "Background",
+  "scope": "Organization",
+  "runAs": "CallingUser",
+  "triggerOnCreate": false,
+  "triggerOnDelete": false,
+  "triggerOnUpdateAttributeList": null,
+  "onDemand": true,
+  "subprocess": false,
+  "createStage": 40,
+  "updateStage": 40,
+  "deleteStage": 20,
+  "isActivated": true,
+  "deletesCompletedJobs": false,
+  "runs90Days": 2,
+  "historyTruncated": false
+}

@@ -1,0 +1,20 @@
+{
+  "id": "00000009-0000-0000-0000-000000000000",
+  "name": "WMREF-09 Account contact - welcome email",
+  "primaryEntity": "account",
+  "mode": "Background",
+  "scope": "Organization",
+  "runAs": "CallingUser",
+  "triggerOnCreate": false,
+  "triggerOnDelete": false,
+  "triggerOnUpdateAttributeList": "primarycontactid",
+  "onDemand": false,
+  "subprocess": false,
+  "createStage": 40,
+  "updateStage": 40,
+  "deleteStage": 20,
+  "isActivated": true,
+  "deletesCompletedJobs": false,
+  "runs90Days": 3,
+  "historyTruncated": false
+}

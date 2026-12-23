@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Xrm.Workflow.Core.Parsing;
 
 namespace Xrm.Workflow.Core.Model
 {
@@ -28,6 +29,29 @@ namespace Xrm.Workflow.Core.Model
             Trigger = trigger;
             Steps = steps.ToList();
             ParseError = parseError;
+            ChildWorkflowIds = AllSteps.OfType<ChildWorkflowStep>()
+                .Where(s => s.WorkflowId.HasValue)
+                .Select(s => s.WorkflowId!.Value)
+                .Distinct()
+                .ToList();
+        }
+
+        /// <summary>
+        /// Model of a workflow from its XAML and the columns of its <c>workflow</c> record. Never throws on an unreadable XAML:
+        /// <see cref="ParseError"/> is then set and the step list is empty.
+        /// </summary>
+        public static WorkflowModel FromXaml(
+            Guid id,
+            string name,
+            string primaryEntity,
+            WorkflowMode mode,
+            WorkflowScope scope,
+            WorkflowRunAs runAs,
+            WorkflowTrigger trigger,
+            string? xaml)
+        {
+            var parsed = WorkflowXamlParser.Parse(xaml, primaryEntity);
+            return new WorkflowModel(id, name, primaryEntity, mode, scope, runAs, trigger, parsed.Steps, parsed.Error);
         }
 
         /// <summary>Id of the <c>workflow</c> record.</summary>
@@ -49,6 +73,12 @@ namespace Xrm.Workflow.Core.Model
 
         /// <summary>Why the XAML could not be read at all (the step list is then empty).</summary>
         public string? ParseError { get; }
+
+        /// <summary>
+        /// Ids of the child workflows this workflow starts, distinct, in designer order ("Start child workflow" steps whose id
+        /// could be read). Each child is a workflow of its own: callers compose the chains.
+        /// </summary>
+        public IReadOnlyList<Guid> ChildWorkflowIds { get; }
 
         /// <summary>Every step, depth first, in designer order.</summary>
         public IEnumerable<Step> AllSteps => Flatten(Steps);
