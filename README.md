@@ -315,7 +315,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Versioning
 
 Dated versions (`1.yyyy.M.d`), as the other packages of the author. The public API only grows: `dotnet pack` compares it
-with the published 1.2026.12.23 (package validation) and fails on any breaking change. Changes are listed in
+with the published 1.2026.12.24 (package validation) and fails on any breaking change. Changes are listed in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence

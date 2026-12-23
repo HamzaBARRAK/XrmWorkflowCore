@@ -9,7 +9,7 @@
   </PropertyGroup>
   <!-- NuGet package, dated version (1.yyyy.M.d), as the other packages of the author. Built by build/Pack.ps1. -->
   <PropertyGroup>
-    <Version>1.2026.12.24</Version>
+    <Version>1.2026.12.25</Version>
     <PackageId>HamzaBarrak.Xrm.Workflow.Core</PackageId>
     <Title>Xrm.Workflow.Core</Title>
     <PackageDescription>Reads the XAML of classic Dataverse (Dynamics 365) workflows into a neutral, typed model: trigger, steps, conditions, values, waits, e-mails, child workflows, actions and custom workflow activities. It also reads the columns set by business rules and the columns read by calculated column definitions. The XAML is read as XML and never executed; unknown activities become unknown steps, the parser never throws. A value evaluator computes the values of the workflow (for example the inputs of a custom workflow activity) from the record it runs on, and reports what must be typed. A complexity analyzer scores each workflow offline and recommends a target (cloud flow, child flow, instant flow, plug-in, redesign or deactivate), with stable reason codes. No dependency on the Dataverse SDK.</PackageDescription>
@@ -18,13 +18,13 @@
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>1.2026.12.24 — business rules ("Set field value", "Set default value", columns set without "Update record") and calculated column definitions; every column read by a definition (XamlParseResult.FieldsRead); every branch of a wait (WaitStep.OtherBranches). Fix: a wait until a date column read the timeout of a wait nested in it. Nothing of 1.2026.12.23 changes or disappears. https://github.com/HamzaBARRAK/XrmWorkflowCore/blob/main/CHANGELOG.md</PackageReleaseNotes>
+    <PackageReleaseNotes>1.2026.12.25 — no change to the API or to the behaviour: same code as 1.2026.12.24, released with Dataverse Workflow Migrator 1.2026.12.25. 1.2026.12.24 — business rules ("Set field value", "Set default value", columns set without "Update record") and calculated column definitions; every column read by a definition (XamlParseResult.FieldsRead); every branch of a wait (WaitStep.OtherBranches); fix: a wait until a date column read the timeout of a wait nested in it. https://github.com/HamzaBARRAK/XrmWorkflowCore/blob/main/CHANGELOG.md</PackageReleaseNotes>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
-    <!-- Compatibility: dotnet pack compares the public API with the published 1.2026.12.23 and fails on any breaking change. -->
+    <!-- Compatibility: dotnet pack compares the public API with the published 1.2026.12.24 and fails on any breaking change. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>1.2026.12.23</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.2026.12.24</PackageValidationBaselineVersion>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />

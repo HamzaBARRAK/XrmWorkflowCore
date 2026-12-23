@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.2026.12.25] - 2026-12-25
+
+No change to the API or to the behaviour: the code is the one of 1.2026.12.24. The version number follows the one of
+Dataverse Workflow Migrator 1.2026.12.25. Package validation now compares with 1.2026.12.24.
+
 ## [1.2026.12.24] - 2026-12-24
 
 Reads business rules and calculated column definitions, keeps every branch of a wait, and fixes the date of a wait that
@@ -92,7 +97,8 @@ First version. The parser and the model are extracted with their history from Da
 - `EvaluatedValue`, `ValueKind`, `RecordId`, `EvaluationOptions` (execution time, format provider).
 - XML documentation of the whole public API, in the package.
 
-[Unreleased]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.24...HEAD
+[Unreleased]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.25...HEAD
+[1.2026.12.25]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.24...v1.2026.12.25
 [1.2026.12.24]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.23...v1.2026.12.24
 [1.2026.12.23]: https://github.com/HamzaBARRAK/XrmWorkflowCore/compare/v1.2026.12.21...v1.2026.12.23
 [1.2026.12.21]: https://github.com/HamzaBARRAK/XrmWorkflowCore/releases/tag/v1.2026.12.21
